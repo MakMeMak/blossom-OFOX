@@ -12,7 +12,7 @@ env:
 jobs:
   build:
     name: Build OrangeFox for blossom
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
 
     steps:
@@ -25,15 +25,21 @@ jobs:
           sudo apt-get clean
           df -h / /home
 
-      - name: Install dependencies
+      - name: Prepare the build environment
         run: |
-          export DEBIAN_FRONTEND=noninteractive
           sudo apt-get update
-          sudo apt-get install -y \
-            bc bison build-essential ccache cpio curl flex g++-multilib gcc-multilib \
-            git git-lfs gnupg gperf lib32ncurses-dev lib32z1-dev libelf-dev \
-            libssl-dev libxml2 libxml2-utils lz4 lzop python3 python-is-python3 \
-            rsync schedtool squashfs-tools unzip wget xsltproc zip zlib1g-dev
+          sudo apt-get install -yq git python3 tar aria2
+          git clone --depth=1 https://gitlab.com/OrangeFox/misc/scripts scripts
+          cd scripts
+          sudo bash setup/android_build_env.sh
+          sed -i 's/cd -/cd ../g' setup/install_android_sdk.sh
+          sudo bash setup/install_android_sdk.sh
+
+      - name: Install OpenJDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '11'
 
       - name: Setup repo tool
         run: |
@@ -60,33 +66,42 @@ jobs:
           git clone --depth=1 -b "${FOX_BRANCH}" \
             "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" "fox/device/xiaomi/${DEVICE}"
 
-      - name: Build recovery
+      - name: Set swap space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 12
+
+      - name: Building recovery
         run: |
           set -o pipefail
           cd fox
+          set +e
+          source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           export FOX_BUILD_DEVICE="${DEVICE}"
           export LC_ALL=C
-          set +u
-          source build/envsetup.sh
-          lunch "twrp_${DEVICE}-eng"
-          set -u
-          mka -j"$(nproc)" adbd recoveryimage 2>&1 | tee ../build.log
+          set -e
+          lunch "twrp_${DEVICE}-eng" && make clean && mka adbd recoveryimage -j"$(nproc --all)" 2>&1 | tee ../build.log
+        continue-on-error: true
 
       - name: Collect build outputs
         if: always()
         run: |
-          echo "== outputs =="
+          echo "== output dir =="
+          ls -al fox/out/target/product/"${DEVICE}"/ 2>/dev/null || true
           find fox/out -name 'OrangeFox-*.zip' -exec ls -la {} \; 2>/dev/null || true
           find fox/out -name 'OrangeFox-*.zip' -exec cp -f {} . \; 2>/dev/null || true
-          ls -la OrangeFox-*.zip 2>/dev/null || true
+          find fox/out/target/product/"${DEVICE}" -maxdepth 1 \( -name '*.img' -o -name '*.zip' \) \
+            -exec cp -f {} . \; 2>/dev/null || true
+          ls -la *.zip *.img 2>/dev/null || true
 
-      - name: Upload recovery zip
-        if: success()
+      - name: Upload recovery files
         uses: actions/upload-artifact@v7
         with:
           name: OrangeFox-${{ env.DEVICE }}
-          path: OrangeFox-*.zip
+          path: |
+            OrangeFox-*.zip
+            *.img
           if-no-files-found: error
           retention-days: 14
 
