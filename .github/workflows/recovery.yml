@@ -91,17 +91,13 @@ jobs:
           ls -al fox/out/target/product/"${DEVICE}"/ 2>/dev/null || true
           find fox/out -name 'OrangeFox-*.zip' -exec ls -la {} \; 2>/dev/null || true
           find fox/out -name 'OrangeFox-*.zip' -exec cp -f {} . \; 2>/dev/null || true
-          find fox/out/target/product/"${DEVICE}" -maxdepth 1 \( -name '*.img' -o -name '*.zip' \) \
-            -exec cp -f {} . \; 2>/dev/null || true
-          ls -la *.zip *.img 2>/dev/null || true
+          ls -la OrangeFox-*.zip 2>/dev/null || true
 
-      - name: Upload recovery files
+      - name: Upload recovery zip
         uses: actions/upload-artifact@v7
         with:
           name: OrangeFox-${{ env.DEVICE }}
-          path: |
-            OrangeFox-*.zip
-            *.img
+          path: OrangeFox-*.zip
           if-no-files-found: error
           retention-days: 14
 
