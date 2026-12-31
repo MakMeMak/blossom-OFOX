@@ -39,12 +39,3 @@ picks up `vendorsetup.sh` automatically (the recovery patches in `patches/`
 are applied to `bootable/recovery` by `vendorsetup.sh`).
 
 The flashable zip is written next to `out/` (e.g. `out/OrangeFox-*.zip`).
-
-## Notes
-
-- The prebuilt kernel `Image.gz` comes from the Nadeko kernel build
-  (`out/arch/arm64/boot/Image.gz`); update it if you rebuild the kernel with
-  changes that affect recovery (display, touch, storage).
-- `vendorsetup.sh` downloads the latest Magisk zip at build time for OrangeFox's
-  Magisk helper; remove `download_magisk` if you build offline.
-- Partition paths are hardcoded for the MTK `bootdevice/by-name` layout.
